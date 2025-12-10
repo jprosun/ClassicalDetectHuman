@@ -9,6 +9,7 @@ import streamlit as st
 class SidebarConfig:
     blur_method: str
     blur_ksize: int
+    use_grayscale: bool
     primary_method: str
     combine_with_otsu: bool
     combine_strategy: str
@@ -34,6 +35,13 @@ def build_sidebar_config() -> SidebarConfig:
 
     st.sidebar.markdown("---")
     st.sidebar.header("1️⃣ Tiền xử lý & Segmentation")
+
+    use_grayscale = st.sidebar.checkbox(
+        "Xử lý ảnh grayscale",
+        value=bool(_get_default(loaded_defaults, "use_grayscale", False)),
+        help="Nếu bật, toàn bộ pipeline xử lý trên ảnh đen trắng",
+        key="use_grayscale"
+    )
 
     blur_options = ["gaussian", "median", "none"]
     blur_method = st.sidebar.selectbox(
@@ -68,6 +76,8 @@ def build_sidebar_config() -> SidebarConfig:
         key="primary_method"
     )
     primary_is_otsu = primary_method == "otsu"
+    primary_is_manual = primary_method == "manual_threshold"
+    primary_is_adaptive = primary_method in {"adaptive_mean", "adaptive_gaussian"}
 
     combine_with_otsu = st.sidebar.checkbox(
         "Kết hợp thêm Otsu",
@@ -93,7 +103,7 @@ def build_sidebar_config() -> SidebarConfig:
         value=int(_get_default(loaded_defaults, "block_size", 21)),
         step=2,
         key="block_size",
-        disabled=primary_is_otsu,
+        disabled=primary_is_otsu or primary_is_manual,
     )
     C_value = st.sidebar.slider(
         "C (hằng số) cho Adaptive",
@@ -102,7 +112,7 @@ def build_sidebar_config() -> SidebarConfig:
         value=int(_get_default(loaded_defaults, "C_value", 5)),
         step=1,
         key="C_value",
-        disabled=primary_is_otsu,
+        disabled=primary_is_otsu or primary_is_manual,
     )
 
     manual_thresh = st.sidebar.slider(
@@ -112,7 +122,7 @@ def build_sidebar_config() -> SidebarConfig:
         value=int(_get_default(loaded_defaults, "manual_thresh", 127)),
         step=1,
         key="manual_thresh",
-        disabled=primary_is_otsu,
+        disabled=primary_is_otsu or primary_is_adaptive,
     )
 
     auto_invert = st.sidebar.checkbox(
@@ -199,6 +209,7 @@ def build_sidebar_config() -> SidebarConfig:
     return SidebarConfig(
         blur_method=blur_method,
         blur_ksize=blur_ksize,
+        use_grayscale=use_grayscale,
         primary_method=primary_method,
         combine_with_otsu=combine_with_otsu,
         combine_strategy=combine_strategy,

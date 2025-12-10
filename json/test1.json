@@ -1,0 +1,21 @@
+{
+  "blur_method": "gaussian",
+  "blur_ksize": 15,
+  "use_grayscale": true,
+  "primary_method": "otsu",
+  "combine_with_otsu": false,
+  "combine_strategy": "or",
+  "block_size": 21,
+  "C_value": 5,
+  "manual_thresh": 127,
+  "auto_invert": true,
+  "kernel_size": 5,
+  "open_iter": 3,
+  "close_iter": 3,
+  "min_area": 3100,
+  "max_area": null,
+  "aspect_ratio_min": 1.2,
+  "show_raw_mask": true,
+  "show_invert_mask": true,
+  "show_clean_mask": true
+}

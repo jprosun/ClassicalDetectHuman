@@ -8,12 +8,16 @@ def preprocess_gray(
     blur_ksize: int = 5
 ):
     """
-    Chuyển ảnh BGR sang grayscale + lọc nhiễu đơn giản.
+    Chuyển ảnh sang grayscale + lọc nhiễu đơn giản.
 
     blur_method: "gaussian", "median", "none"
     blur_ksize: kích thước kernel (sẽ tự ép thành số lẻ >=3)
     """
-    gray = cv2.cvtColor(bgr_img, cv2.COLOR_BGR2GRAY)
+    # Nếu đã là ảnh đơn kênh thì dùng trực tiếp
+    if len(bgr_img.shape) == 2 or bgr_img.shape[2] == 1:
+        gray = bgr_img
+    else:
+        gray = cv2.cvtColor(bgr_img, cv2.COLOR_BGR2GRAY)
 
     # ép blur_ksize thành số lẻ >= 3
     blur_ksize = max(3, int(blur_ksize))

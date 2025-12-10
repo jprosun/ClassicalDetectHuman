@@ -31,10 +31,17 @@ class ProcessingResult:
 
 def process_image(bgr_img: np.ndarray, cfg: SidebarConfig) -> ProcessingResult:
     """Run the full people counting pipeline."""
-    rgb_img = cv2.cvtColor(bgr_img, cv2.COLOR_BGR2RGB)
+    # Chọn ảnh nguồn cho pipeline
+    if cfg.use_grayscale:
+        gray_src = cv2.cvtColor(bgr_img, cv2.COLOR_BGR2GRAY)
+        working_bgr = cv2.cvtColor(gray_src, cv2.COLOR_GRAY2BGR)  # để vẽ bbox/hiển thị
+        rgb_img = cv2.cvtColor(working_bgr, cv2.COLOR_BGR2RGB)
+    else:
+        working_bgr = bgr_img
+        rgb_img = cv2.cvtColor(bgr_img, cv2.COLOR_BGR2RGB)
 
     gray_blur = preprocess_gray(
-        bgr_img,
+        working_bgr if cfg.use_grayscale else bgr_img,
         blur_method=cfg.blur_method,
         blur_ksize=cfg.blur_ksize
     )
@@ -62,10 +69,10 @@ def process_image(bgr_img: np.ndarray, cfg: SidebarConfig) -> ProcessingResult:
     )
     count = len(boxes)
 
-    vis_bgr = draw_boxes(bgr_img, boxes)
+    vis_bgr = draw_boxes(working_bgr, boxes)
     vis_rgb = cv2.cvtColor(vis_bgr, cv2.COLOR_BGR2RGB)
 
-    crops_bgr = extract_crops(bgr_img, boxes)
+    crops_bgr = extract_crops(working_bgr, boxes)
 
     return ProcessingResult(
         rgb_img=rgb_img,
