@@ -98,6 +98,8 @@ def _segment(gray_blur: np.ndarray, cfg: SidebarConfig) -> np.ndarray:
 
 def _primary_segmentation(gray_blur: np.ndarray, method: str, cfg: SidebarConfig) -> Optional[np.ndarray]:
     """Run the primary (non-otsu) segmentation. Return None when method is none."""
+    if method == "otsu":
+        return segment_otsu(gray_blur)
     if method == "adaptive_mean":
         return segment_adaptive_mean(
             gray_blur,

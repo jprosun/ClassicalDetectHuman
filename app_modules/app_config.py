@@ -1,5 +1,6 @@
-from dataclasses import dataclass
-from typing import Optional
+import json
+from dataclasses import dataclass, asdict
+from typing import Optional, Any, Dict
 
 import streamlit as st
 
@@ -28,19 +29,26 @@ class SidebarConfig:
 
 def build_sidebar_config() -> SidebarConfig:
     """Create sidebar controls and return the selected configuration."""
+    st.sidebar.header("Nạp / Lưu cấu hình")
+    loaded_defaults = _render_config_loader()
+
+    st.sidebar.markdown("---")
     st.sidebar.header("1️⃣ Tiền xử lý & Segmentation")
 
+    blur_options = ["gaussian", "median", "none"]
     blur_method = st.sidebar.selectbox(
         "Phương pháp làm mượt",
-        ["gaussian", "median", "none"],
-        index=0
+        blur_options,
+        index=_safe_index(blur_options, _get_default(loaded_defaults, "blur_method", "gaussian")),
+        key="blur_method"
     )
     blur_ksize = st.sidebar.slider(
         "Kích thước kernel làm mượt",
         min_value=3,
         max_value=21,
-        value=5,
-        step=2
+        value=int(_get_default(loaded_defaults, "blur_ksize", 5)),
+        step=2,
+        key="blur_ksize"
     )
 
     st.sidebar.subheader("Phương pháp chính")
@@ -48,21 +56,33 @@ def build_sidebar_config() -> SidebarConfig:
         "adaptive_mean": "Adaptive - Mean",
         "adaptive_gaussian": "Adaptive - Gaussian",
         "manual_threshold": "Ngưỡng cố định (manual)",
+        "otsu": "Otsu",
         "none": "None",
     }
+    primary_keys = list(primary_options.keys())
     primary_method = st.sidebar.selectbox(
         "Chọn phương pháp",
-        list(primary_options.keys()),
-        format_func=lambda x: primary_options[x]
+        primary_keys,
+        index=_safe_index(primary_keys, _get_default(loaded_defaults, "primary_method", "adaptive_mean")),
+        format_func=lambda x: primary_options[x],
+        key="primary_method"
     )
+    primary_is_otsu = primary_method == "otsu"
 
-    combine_with_otsu = st.sidebar.checkbox("Kết hợp thêm Otsu", value=False)
+    combine_with_otsu = st.sidebar.checkbox(
+        "Kết hợp thêm Otsu",
+        value=bool(_get_default(loaded_defaults, "combine_with_otsu", False)),
+        key="combine_with_otsu",
+        disabled=primary_is_otsu,
+    )
+    # Nếu primary là Otsu thì chắc chắn không kết hợp
+    combine_with_otsu = False if primary_is_otsu else combine_with_otsu
     combine_strategy = st.sidebar.selectbox(
         "Chiến lược kết hợp",
         ["or", "and"],
-        index=0,
+        index=_safe_index(["or", "and"], _get_default(loaded_defaults, "combine_strategy", "or")),
         format_func=lambda x: "Hợp (OR)" if x == "or" else "Giao (AND)",
-        disabled=not combine_with_otsu,
+        disabled=(not combine_with_otsu) or primary_is_otsu,
         help="Chỉ chọn được khi bật kết hợp Otsu"
     )
 
@@ -70,28 +90,35 @@ def build_sidebar_config() -> SidebarConfig:
         "Block size (odd) cho Adaptive",
         min_value=3,
         max_value=51,
-        value=21,
-        step=2
+        value=int(_get_default(loaded_defaults, "block_size", 21)),
+        step=2,
+        key="block_size",
+        disabled=primary_is_otsu,
     )
     C_value = st.sidebar.slider(
         "C (hằng số) cho Adaptive",
         min_value=-20,
         max_value=20,
-        value=5,
-        step=1
+        value=int(_get_default(loaded_defaults, "C_value", 5)),
+        step=1,
+        key="C_value",
+        disabled=primary_is_otsu,
     )
 
     manual_thresh = st.sidebar.slider(
         "Ngưỡng cố định (manual threshold)",
         min_value=0,
         max_value=255,
-        value=127,
-        step=1
+        value=int(_get_default(loaded_defaults, "manual_thresh", 127)),
+        step=1,
+        key="manual_thresh",
+        disabled=primary_is_otsu,
     )
 
     auto_invert = st.sidebar.checkbox(
         "Tự động đảo foreground/background (auto invert)",
-        value=True
+        value=bool(_get_default(loaded_defaults, "auto_invert", True)),
+        key="auto_invert"
     )
 
     st.sidebar.markdown("---")
@@ -101,22 +128,25 @@ def build_sidebar_config() -> SidebarConfig:
         "Kích thước kernel morphology",
         min_value=1,
         max_value=15,
-        value=3,
-        step=1
+        value=int(_get_default(loaded_defaults, "kernel_size", 3)),
+        step=1,
+        key="kernel_size"
     )
     open_iter = st.sidebar.slider(
         "Số lần Opening (bỏ nhiễu nhỏ)",
         min_value=0,
         max_value=5,
-        value=2,
-        step=1
+        value=int(_get_default(loaded_defaults, "open_iter", 2)),
+        step=1,
+        key="open_iter"
     )
     close_iter = st.sidebar.slider(
         "Số lần Closing (lấp lỗ / nối vùng)",
         min_value=0,
         max_value=5,
-        value=2,
-        step=1
+        value=int(_get_default(loaded_defaults, "close_iter", 2)),
+        step=1,
+        key="close_iter"
     )
 
     st.sidebar.markdown("---")
@@ -126,8 +156,9 @@ def build_sidebar_config() -> SidebarConfig:
         "Min area contour",
         min_value=100,
         max_value=50000,
-        value=2900,
-        step=100
+        value=int(_get_default(loaded_defaults, "min_area", 2900)),
+        step=100,
+        key="min_area"
     )
     max_area_input = st.sidebar.slider(
         "Max area contour (0 = không giới hạn)",
@@ -142,15 +173,28 @@ def build_sidebar_config() -> SidebarConfig:
         "Min aspect ratio (h/w)",
         min_value=0.5,
         max_value=4.0,
-        value=2.5,
-        step=0.1
+        value=float(_get_default(loaded_defaults, "aspect_ratio_min", 2.5)),
+        step=0.1,
+        key="aspect_ratio_min"
     )
 
     st.sidebar.markdown("---")
     st.sidebar.header("4️⃣ Hiển thị từng bước")
-    show_raw_mask = st.sidebar.checkbox("Hiện mask sau THRESH (raw mask)", value=True)
-    show_invert_mask = st.sidebar.checkbox("Hiện mask sau auto invert", value=True)
-    show_clean_mask = st.sidebar.checkbox("Hiện mask sau morphology (làm sạch)", value=True)
+    show_raw_mask = st.sidebar.checkbox(
+        "Hiện mask sau THRESH (raw mask)",
+        value=bool(_get_default(loaded_defaults, "show_raw_mask", True)),
+        key="show_raw_mask"
+    )
+    show_invert_mask = st.sidebar.checkbox(
+        "Hiện mask sau auto invert",
+        value=bool(_get_default(loaded_defaults, "show_invert_mask", True)),
+        key="show_invert_mask"
+    )
+    show_clean_mask = st.sidebar.checkbox(
+        "Hiện mask sau morphology (làm sạch)",
+        value=bool(_get_default(loaded_defaults, "show_clean_mask", True)),
+        key="show_clean_mask"
+    )
 
     return SidebarConfig(
         blur_method=blur_method,
@@ -172,4 +216,59 @@ def build_sidebar_config() -> SidebarConfig:
         show_invert_mask=show_invert_mask,
         show_clean_mask=show_clean_mask,
     )
+
+
+# ================= Helper: load/save config JSON ================= #
+def config_to_dict(cfg: SidebarConfig) -> Dict[str, Any]:
+    return asdict(cfg)
+
+
+def _render_config_loader() -> Dict[str, Any]:
+    """Render load/save controls and return defaults loaded from JSON (if any)."""
+    loaded_defaults: Dict[str, Any] = st.session_state.get("config_defaults", {})
+
+    uploaded = st.sidebar.file_uploader("Nạp cấu hình JSON", type="json", key="cfg_upload")
+    if uploaded is not None:
+        try:
+            content = uploaded.read()
+            loaded_defaults = _parse_config_json(content)
+            st.session_state["config_defaults"] = loaded_defaults
+            st.sidebar.success("Đã nạp cấu hình, giao diện sẽ dùng giá trị này.")
+        except Exception as exc:  # noqa: BLE001
+            st.sidebar.error(f"Lỗi nạp JSON: {exc}")
+
+    return loaded_defaults
+
+
+def render_config_download(cfg: SidebarConfig):
+    """Show download button for current config."""
+    json_str = json.dumps(config_to_dict(cfg), indent=2, ensure_ascii=False)
+    st.sidebar.download_button(
+        "Tải cấu hình JSON",
+        data=json_str,
+        file_name="json/people_config.json",
+        mime="application/json",
+        use_container_width=True
+    )
+
+
+def _parse_config_json(raw: bytes) -> Dict[str, Any]:
+    data = json.loads(raw.decode("utf-8"))
+    if not isinstance(data, dict):
+        raise ValueError("JSON phải là object chứa các tham số.")
+    # Chỉ giữ các key hợp lệ
+    allowed = {field for field in SidebarConfig.__annotations__.keys()}
+    clean = {k: v for k, v in data.items() if k in allowed}
+    return clean
+
+
+def _get_default(store: Dict[str, Any], key: str, fallback: Any):
+    return store.get(key, fallback)
+
+
+def _safe_index(options, value):
+    try:
+        return options.index(value)
+    except ValueError:
+        return 0
 

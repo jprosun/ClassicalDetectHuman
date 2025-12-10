@@ -3,7 +3,7 @@ import cv2
 import numpy as np
 import streamlit as st
 
-from app_modules.app_config import build_sidebar_config
+from app_modules.app_config import build_sidebar_config, render_config_download
 from app_modules.display_utils import show_crops, show_masks
 from app_modules.people_pipeline import process_image
 
@@ -77,3 +77,6 @@ if "uploaded_bytes" in st.session_state:
         show_crops(result.crops_bgr)
 else:
     st.info("Hãy upload một ảnh để bắt đầu.")
+
+# Nút tải config JSON
+render_config_download(config)
